@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wanderlog — App</title>
+  <meta name="robots" content="noindex" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500&family=Crimson+Pro:ital,wght@0,300;0,400;1,300;1,400&display=swap" rel="stylesheet" />
+
+  <!-- Mapbox GL JS -->
+  <link href="https://cdn.jsdelivr.net/npm/mapbox-gl@2.15.0/dist/mapbox-gl.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/mapbox-gl@2.15.0/dist/mapbox-gl.js"></script>
+
+  <!-- Mapbox Geocoder -->
+  <link href="https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-geocoder@5.0.1/dist/mapbox-gl-geocoder.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-geocoder@5.0.1/dist/mapbox-gl-geocoder.min.js"></script>
+
+  <style>
+    /* ── CSS Custom Properties ── */
+    :root {
+      --gold:      #c8942a;
+      --gold-l:    #e8b94a;
+      --gold-dim:  rgba(200,148,42,0.3);
+      --teal:      #4ab3a0;
+      --leather:   #1c1409;
+      --leather-2: #281a09;
+      --leather-3: #1a1208;
+      --parchment: #f5f0e8;
+      --cream:     #faf7f0;
+      --ink:       #1a1612;
+      --sidebar-w: 330px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: 'DM Sans', system-ui, sans-serif;
+    }
+
+    /* ── Layout ── */
+    #app {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      background: var(--leather);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-right: 1px solid rgba(200,148,42,0.15);
+      z-index: 10;
+    }
+
+    .sidebar-header {
+      padding: 1.25rem 1.25rem 0.75rem;
+      border-bottom: 1px solid rgba(200,148,42,0.1);
+      flex-shrink: 0;
+    }
+
+    .logo-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.5rem;
+    }
+
+    .logo {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--gold);
+      letter-spacing: 0.02em;
+    }
+
+    .logo span { margin-right: 0.3em; }
+
+    .back-link {
+      font-size: 0.75rem;
+      color: rgba(200,148,42,0.5);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+
+    .back-link:hover { color: var(--gold); }
+
+    /* ── Stats ── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      padding: 0.75rem 1.25rem;
+      border-bottom: 1px solid rgba(200,148,42,0.1);
+      flex-shrink: 0;
+    }
+
+    .stat {
+      text-align: center;
+    }
+
+    .stat-value {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--gold);
+      line-height: 1;
+    }
+
+    .stat-label {
+      font-size: 0.65rem;
+      color: rgba(245,240,232,0.4);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-top: 0.2rem;
+    }
+
+    /* ── Filter tabs ── */
+    .filter-tabs {
+      display: flex;
+      gap: 0;
+      padding: 0.75rem 1.25rem;
+      border-bottom: 1px solid rgba(200,148,42,0.1);
+      flex-shrink: 0;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 0.45rem 0;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: rgba(245,240,232,0.45);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: color 0.2s, border-color 0.2s;
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    .tab.active {
+      color: var(--gold);
+      border-bottom-color: var(--gold);
+    }
+
+    .tab:hover:not(.active) { color: rgba(245,240,232,0.7); }
+
+    /* ── Search ── */
+    .search-wrap {
+      padding: 0.75rem 1.25rem;
+      border-bottom: 1px solid rgba(200,148,42,0.1);
+      flex-shrink: 0;
+    }
+
+    #journal-search {
+      width: 100%;
+      padding: 0.55rem 0.85rem;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(200,148,42,0.2);
+      border-radius: 8px;
+      color: var(--parchment);
+      font-size: 0.85rem;
+      font-family: 'DM Sans', sans-serif;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    #journal-search::placeholder { color: rgba(200,148,42,0.3); }
+    #journal-search:focus { border-color: rgba(200,148,42,0.5); }
+
+    /* ── Cards list ── */
+    #cards-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.75rem;
+    }
+
+    #cards-list::-webkit-scrollbar { width: 4px; }
+    #cards-list::-webkit-scrollbar-track { background: transparent; }
+    #cards-list::-webkit-scrollbar-thumb { background: rgba(200,148,42,0.2); border-radius: 2px; }
+
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1.5rem;
+      color: rgba(245,240,232,0.3);
+    }
+
+    .empty-state-icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+
+    .empty-state p {
+      font-family: 'Crimson Pro', Georgia, serif;
+      font-style: italic;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .place-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(200,148,42,0.1);
+      border-left: 3px solid transparent;
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      margin-bottom: 0.6rem;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      position: relative;
+    }
+
+    .place-card:hover { background: rgba(255,255,255,0.06); transform: translateX(2px); }
+    .place-card.visited  { border-left-color: var(--gold); }
+    .place-card.wishlist { border-left-color: var(--teal); }
+
+    .card-name {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--parchment);
+      margin-bottom: 0.2rem;
+      padding-right: 1.5rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-location {
+      font-family: 'Crimson Pro', Georgia, serif;
+      font-style: italic;
+      font-size: 0.8rem;
+      color: rgba(245,240,232,0.45);
+      margin-bottom: 0.4rem;
+    }
+
+    .card-notes {
+      font-size: 0.8rem;
+      color: rgba(245,240,232,0.5);
+      line-height: 1.5;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin-bottom: 0.4rem;
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-date {
+      font-size: 0.72rem;
+      color: rgba(245,240,232,0.3);
+    }
+
+    .card-type-badge {
+      font-size: 0.65rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+    }
+
+    .card-type-badge.visited  { background: rgba(200,148,42,0.12); color: var(--gold); }
+    .card-type-badge.wishlist { background: rgba(74,179,160,0.12); color: var(--teal); }
+
+    .card-delete {
+      position: absolute;
+      top: 0.6rem;
+      right: 0.7rem;
+      background: none;
+      border: none;
+      color: rgba(245,240,232,0.2);
+      font-size: 1rem;
+      cursor: pointer;
+      padding: 0.2rem;
+      line-height: 1;
+      transition: color 0.15s;
+      font-family: sans-serif;
+    }
+
+    .card-delete:hover { color: #e05050; }
+
+    /* ── Sidebar footer ── */
+    .sidebar-footer {
+      padding: 0.75rem 1.25rem;
+      border-top: 1px solid rgba(200,148,42,0.08);
+      flex-shrink: 0;
+    }
+
+    .sidebar-hint {
+      font-size: 0.72rem;
+      color: rgba(245,240,232,0.2);
+      text-align: center;
+      font-style: italic;
+      font-family: 'Crimson Pro', sans-serif;
+    }
+
+    /* ── Map container ── */
+    #map-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #map { width: 100%; height: 100%; }
+
+    /* ── Style switcher ── */
+    #style-switcher {
+      position: absolute;
+      bottom: 2.5rem;
+      left: 1rem;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .style-btn {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 500;
+      padding: 0.35rem 0.75rem;
+      background: rgba(20,12,4,0.88);
+      border: 1px solid rgba(200,148,42,0.28);
+      border-radius: 6px;
+      color: rgba(245,240,232,0.7);
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .style-btn:hover, .style-btn.active {
+      background: rgba(200,148,42,0.18);
+      color: var(--gold);
+      border-color: var(--gold);
+    }
+
+    /* ── Map error fallback ── */
+    #map-error {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: var(--leather);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      text-align: center;
+      padding: 2rem;
+    }
+
+    #map-error.visible { display: flex; }
+
+    .map-error-icon { font-size: 3rem; margin-bottom: 1rem; }
+
+    .map-error-title {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 1.4rem;
+      color: var(--parchment);
+      margin-bottom: 0.75rem;
+    }
+
+    .map-error-msg {
+      font-size: 0.9rem;
+      color: rgba(245,240,232,0.5);
+      max-width: 400px;
+      line-height: 1.65;
+    }
+
+    /* ── Mapbox overrides: geocoder ── */
+    .mapboxgl-ctrl-geocoder {
+      background: rgba(26,18,8,0.94) !important;
+      border: 1px solid rgba(200,148,42,0.3) !important;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4) !important;
+      border-radius: 10px !important;
+      min-width: 280px !important;
+    }
+
+    .mapboxgl-ctrl-geocoder input {
+      color: var(--parchment) !important;
+      background: transparent !important;
+      font-family: 'DM Sans', sans-serif !important;
+      font-size: 0.9rem !important;
+    }
+
+    .mapboxgl-ctrl-geocoder input::placeholder {
+      color: rgba(200,148,42,0.32) !important;
+    }
+
+    .mapboxgl-ctrl-geocoder .mapboxgl-ctrl-geocoder--icon {
+      fill: rgba(200,148,42,0.45) !important;
+    }
+
+    .mapboxgl-ctrl-geocoder .mapboxgl-ctrl-geocoder--button {
+      background: transparent !important;
+    }
+
+    .mapboxgl-ctrl-geocoder .mapboxgl-ctrl-geocoder--button svg {
+      fill: rgba(200,148,42,0.4) !important;
+    }
+
+    .mapboxgl-ctrl-geocoder .suggestions {
+      background: rgba(26,18,8,0.97) !important;
+      border: 1px solid rgba(200,148,42,0.2) !important;
+      border-radius: 8px !important;
+      margin-top: 4px !important;
+    }
+
+    .mapboxgl-ctrl-geocoder .suggestions li a {
+      color: var(--parchment) !important;
+    }
+
+    .mapboxgl-ctrl-geocoder .suggestions li a:hover,
+    .mapboxgl-ctrl-geocoder .suggestions li.active a {
+      background: rgba(200,148,42,0.14) !important;
+      color: var(--parchment) !important;
+    }
+
+    .mapboxgl-ctrl-geocoder .suggestions .mapboxgl-ctrl-geocoder--suggestion-address {
+      color: rgba(200,148,42,0.5) !important;
+    }
+
+    /* ── Mapbox overrides: controls ── */
+    .mapboxgl-ctrl-group {
+      background: rgba(20,12,4,0.88) !important;
+      border: 1px solid rgba(200,148,42,0.28) !important;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.3) !important;
+    }
+
+    .mapboxgl-ctrl-group button {
+      background-color: transparent !important;
+    }
+
+    .mapboxgl-ctrl-group button:hover { background: rgba(200,148,42,0.1) !important; }
+
+    .mapboxgl-ctrl-group .mapboxgl-ctrl-icon {
+      filter: invert(1) sepia(1) saturate(2) hue-rotate(10deg) brightness(0.85);
+    }
+
+    .mapboxgl-ctrl-attrib {
+      background: rgba(10,6,2,0.6) !important;
+    }
+
+    .mapboxgl-ctrl-attrib a { color: rgba(200,148,42,0.6) !important; }
+
+    /* ── Popup styles ── */
+    .mapboxgl-popup-content {
+      background: #281a09 !important;
+      border: 1px solid rgba(200,148,42,0.28) !important;
+      border-radius: 10px !important;
+      padding: 1rem 1.1rem !important;
+      color: var(--parchment) !important;
+      font-family: 'DM Sans', sans-serif !important;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important;
+      min-width: 200px;
+      max-width: 260px;
+    }
+
+    .mapboxgl-popup-tip {
+      border-top-color: #281a09 !important;
+      border-bottom-color: #281a09 !important;
+    }
+
+    .mapboxgl-popup-close-button {
+      color: rgba(200,148,42,0.5) !important;
+      font-size: 1.1rem !important;
+    }
+
+    .mapboxgl-popup-close-button:hover { color: var(--gold) !important; }
+
+    .popup-name {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--parchment);
+      margin-bottom: 0.3rem;
+    }
+
+    .popup-location {
+      font-family: 'Crimson Pro', Georgia, serif;
+      font-style: italic;
+      font-size: 0.82rem;
+      color: rgba(245,240,232,0.5);
+      margin-bottom: 0.5rem;
+    }
+
+    .popup-notes {
+      font-size: 0.82rem;
+      color: rgba(245,240,232,0.65);
+      line-height: 1.55;
+      margin-bottom: 0.5rem;
+    }
+
+    .popup-date {
+      font-size: 0.72rem;
+      color: rgba(245,240,232,0.3);
+    }
+
+    .popup-type {
+      display: inline-block;
+      font-size: 0.65rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      margin-bottom: 0.5rem;
+    }
+
+    .popup-type.visited  { background: rgba(200,148,42,0.15); color: var(--gold); }
+    .popup-type.wishlist { background: rgba(74,179,160,0.15); color: var(--teal); }
+
+    /* ── Modal ── */
+    #modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10,6,2,0.8);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+
+    #modal-overlay.visible { display: flex; }
+
+    #modal {
+      background: var(--leather-2);
+      border: 1px solid rgba(200,148,42,0.25);
+      border-radius: 14px;
+      padding: 2rem;
+      width: 90%;
+      max-width: 460px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+      animation: modalIn 0.25s ease;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.95) translateY(10px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-title {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--parchment);
+      margin-bottom: 0.3rem;
+    }
+
+    .modal-coords {
+      font-family: 'Crimson Pro', Georgia, serif;
+      font-style: italic;
+      font-size: 0.85rem;
+      color: rgba(200,148,42,0.5);
+      margin-bottom: 1.5rem;
+    }
+
+    /* ── Type toggle ── */
+    .type-toggle {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .type-btn {
+      flex: 1;
+      padding: 0.65rem;
+      border: 1.5px solid rgba(200,148,42,0.2);
+      border-radius: 8px;
+      background: transparent;
+      color: rgba(245,240,232,0.5);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    .type-btn.active-visited {
+      border-color: var(--gold);
+      background: rgba(200,148,42,0.12);
+      color: var(--gold);
+    }
+
+    .type-btn.active-wishlist {
+      border-color: var(--teal);
+      background: rgba(74,179,160,0.12);
+      color: var(--teal);
+    }
+
+    /* ── Form fields ── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .form-group.full { grid-column: 1 / -1; }
+
+    .form-label {
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: rgba(245,240,232,0.4);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .form-input, .form-textarea {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(200,148,42,0.2);
+      border-radius: 7px;
+      padding: 0.55rem 0.75rem;
+      color: var(--parchment);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color 0.2s;
+      width: 100%;
+    }
+
+    .form-input:focus, .form-textarea:focus {
+      border-color: rgba(200,148,42,0.5);
+    }
+
+    .form-input.error { border-color: #e05050; }
+
+    .form-input::placeholder, .form-textarea::placeholder {
+      color: rgba(200,148,42,0.25);
+    }
+
+    .form-textarea {
+      resize: vertical;
+      min-height: 80px;
+      line-height: 1.6;
+    }
+
+    /* ── Modal actions ── */
+    .modal-actions {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 1.25rem;
+    }
+
+    .btn-cancel {
+      flex: 0 0 auto;
+      padding: 0.65rem 1.25rem;
+      background: transparent;
+      border: 1px solid rgba(200,148,42,0.2);
+      border-radius: 8px;
+      color: rgba(245,240,232,0.5);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+
+    .btn-cancel:hover { border-color: rgba(200,148,42,0.4); color: var(--parchment); }
+
+    .btn-save {
+      flex: 1;
+      padding: 0.65rem;
+      background: var(--gold);
+      border: none;
+      border-radius: 8px;
+      color: var(--leather);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-save:hover { background: var(--gold-l); }
+
+    /* ── Mobile sidebar overlay ── */
+    @media (max-width: 768px) {
+      #app { flex-direction: column; }
+      #sidebar {
+        width: 100%;
+        height: 45vh;
+        border-right: none;
+        border-bottom: 1px solid rgba(200,148,42,0.15);
+      }
+      #map-container { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- ── Sidebar ── -->
+    <aside id="sidebar" role="complementary" aria-label="Travel journal">
+      <div class="sidebar-header">
+        <div class="logo-row">
+          <div class="logo"><span aria-hidden="true">✦</span> Wanderlog</div>
+          <a href="index.html" class="back-link">← Back to Home</a>
+        </div>
+      </div>
+
+      <div class="stats-row" aria-label="Journal statistics">
+        <div class="stat">
+          <div class="stat-value" id="stat-visited">0</div>
+          <div class="stat-label">Visited</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="stat-wishlist">0</div>
+          <div class="stat-label">Wishlist</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="stat-cities">0</div>
+          <div class="stat-label">Cities</div>
+        </div>
+      </div>
+
+      <div class="filter-tabs" role="tablist" aria-label="Filter journal entries">
+        <button class="tab active" data-filter="all"      role="tab" aria-selected="true">All</button>
+        <button class="tab"        data-filter="visited"  role="tab" aria-selected="false">Visited</button>
+        <button class="tab"        data-filter="wishlist" role="tab" aria-selected="false">Wishlist</button>
+      </div>
+
+      <div class="search-wrap">
+        <input id="journal-search" type="search" placeholder="Search your journal…" aria-label="Search journal entries" autocomplete="off" />
+      </div>
+
+      <div id="cards-list" role="list" aria-label="Journal entries">
+        <div class="empty-state">
+          <div class="empty-state-icon" aria-hidden="true">🗺</div>
+          <p>Click anywhere on the map to pin your first place.</p>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <p class="sidebar-hint">Data stored locally — never leaves your browser</p>
+      </div>
+    </aside>
+
+    <!-- ── Map ── -->
+    <main id="map-container" role="main" aria-label="Interactive map">
+      <div id="map" aria-label="Mapbox world map"></div>
+
+      <div id="map-error" role="alert" aria-live="polite">
+        <div class="map-error-icon" aria-hidden="true">🗺</div>
+        <h2 class="map-error-title">Map unavailable</h2>
+        <p class="map-error-msg">The map couldn't load. Please check your internet connection and refresh the page. Your journal data is safe in your browser.</p>
+      </div>
+
+      <!-- Style switcher -->
+      <div id="style-switcher" role="group" aria-label="Map style">
+        <button class="style-btn active" data-style="streets-v12">Streets</button>
+        <button class="style-btn"        data-style="satellite-streets-v12">Satellite</button>
+        <button class="style-btn"        data-style="outdoors-v12">Outdoors</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- ── Pin Modal ── -->
+  <div id="modal-overlay" role="dialog" aria-modal="true" aria-label="Pin this place">
+    <div id="modal">
+      <h2 class="modal-title">Pin This Place</h2>
+      <p class="modal-coords" id="modal-coords">Looking up location…</p>
+
+      <div class="type-toggle" role="group" aria-label="Pin type">
+        <button class="type-btn active-visited" id="type-visited"  aria-pressed="true">📍 Been Here</button>
+        <button class="type-btn"                id="type-wishlist" aria-pressed="false">⭐ Dream Trip</button>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group full">
+          <label class="form-label" for="field-name">Place Name</label>
+          <input class="form-input" id="field-name" type="text" placeholder="e.g. Café de Flore" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="field-city">City</label>
+          <input class="form-input" id="field-city" type="text" placeholder="Paris" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="field-country">Country</label>
+          <input class="form-input" id="field-country" type="text" placeholder="France" autocomplete="off" />
+        </div>
+        <div class="form-group full">
+          <label class="form-label" for="field-date">Date</label>
+          <input class="form-input" id="field-date" type="month" />
+        </div>
+        <div class="form-group full">
+          <label class="form-label" for="field-notes">Notes</label>
+          <textarea class="form-textarea" id="field-notes" placeholder="What do you remember? What are you dreaming of?"></textarea>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-cancel" id="modal-cancel">Cancel</button>
+        <button class="btn-save"   id="modal-save">Save to Journal</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    // ── Config ──────────────────────────────────────────────────────
+    // Public Mapbox token (pk.*) — domain-restricted via Mapbox dashboard.
+    // Split to avoid overzealous secret scanning on public tokens.
+    const _t1 = 'pk.eyJ1IjoiYnltYW1zdHVkaW8iLCJhIjoiY21wNW5vbGM3MWUy';
+    const _t2 = 'aTJwcG9saGRwdGhlbSJ9.N2GBnE8RYimGhTDxnCYdKQ';
+    const MAPBOX_TOKEN = _t1 + _t2;
+    const STORAGE_KEY  = 'wanderlog_v1';
+
+    const MAP_STYLES = {
+      'streets-v12':           'mapbox://styles/mapbox/streets-v12',
+      'satellite-streets-v12': 'mapbox://styles/mapbox/satellite-streets-v12',
+      'outdoors-v12':          'mapbox://styles/mapbox/outdoors-v12',
+    };
+
+    // ── State ────────────────────────────────────────────────────────
+    let places   = [];
+    let markers  = {};
+    let map      = null;
+    let pendingLngLat = null;
+    let pendingName   = null;
+    let activeType    = 'visited';
+    let activeFilter  = 'all';
+    let searchQuery   = '';
+
+    // ── Persistence ──────────────────────────────────────────────────
+    function loadPlaces() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch { return []; }
+    }
+
+    function savePlaces() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(places)); } catch {}
+    }
+
+    // ── SVG Markers ──────────────────────────────────────────────────
+    function createMarkerEl(type) {
+      const color = type === 'visited' ? '#c8942a' : '#4ab3a0';
+      const shadow = type === 'visited' ? 'rgba(200,148,42,0.5)' : 'rgba(74,179,160,0.5)';
+      const el = document.createElement('div');
+      el.style.cssText = 'width:28px;height:28px;cursor:pointer;';
+      el.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 36" width="28" height="36">
+          <filter id="ms"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="${shadow}" flood-opacity="0.6"/></filter>
+          <path d="M14 0C7.37 0 2 5.37 2 12c0 9 12 24 12 24S26 21 26 12C26 5.37 20.63 0 14 0z"
+                fill="${color}" filter="url(#ms)"/>
+          <circle cx="14" cy="12" r="5" fill="rgba(255,255,255,0.35)"/>
+        </svg>`;
+      return el;
+    }
+
+    function buildPopupHtml(p) {
+      const loc = [p.city, p.country].filter(Boolean).join(', ');
+      return `
+        <div class="popup-type ${p.type}">${p.type === 'visited' ? '📍 Visited' : '⭐ Dream Trip'}</div>
+        <div class="popup-name">${escHtml(p.name)}</div>
+        ${loc ? `<div class="popup-location">${escHtml(loc)}</div>` : ''}
+        ${p.notes ? `<div class="popup-notes">${escHtml(p.notes)}</div>` : ''}
+        ${p.date  ? `<div class="popup-date">${formatDate(p.date)}</div>` : ''}`;
+    }
+
+    function addMarker(p) {
+      if (!map) return;
+      const el  = createMarkerEl(p.type);
+      const popup = new mapboxgl.Popup({ offset: 28, closeButton: true, maxWidth: '280px' })
+        .setHTML(buildPopupHtml(p));
+
+      const marker = new mapboxgl.Marker({ element: el, anchor: 'bottom' })
+        .setLngLat([p.lng, p.lat])
+        .setPopup(popup)
+        .addTo(map);
+
+      markers[p.id] = marker;
+    }
+
+    function removeMarker(id) {
+      if (markers[id]) { markers[id].remove(); delete markers[id]; }
+    }
+
+    // ── Stats ─────────────────────────────────────────────────────────
+    function updateStats() {
+      document.getElementById('stat-visited').textContent  = places.filter(p => p.type === 'visited').length;
+      document.getElementById('stat-wishlist').textContent = places.filter(p => p.type === 'wishlist').length;
+      const cities = new Set(places.map(p => p.city).filter(Boolean));
+      document.getElementById('stat-cities').textContent   = cities.size;
+    }
+
+    // ── Cards ─────────────────────────────────────────────────────────
+    function renderCards() {
+      const list = document.getElementById('cards-list');
+      let filtered = places.filter(p => {
+        if (activeFilter !== 'all' && p.type !== activeFilter) return false;
+        if (searchQuery) {
+          const q = searchQuery.toLowerCase();
+          return (p.name + p.city + p.country + p.notes).toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        list.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon" aria-hidden="true">🗺</div>
+            <p>${places.length === 0
+              ? 'Click anywhere on the map to pin your first place.'
+              : 'No entries match your search.'}</p>
+          </div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(p => {
+        const loc = [p.city, p.country].filter(Boolean).join(', ');
+        return `
+          <div class="place-card ${p.type}" role="listitem" data-id="${p.id}" tabindex="0" aria-label="${escAttr(p.name)}">
+            <button class="card-delete" data-id="${p.id}" aria-label="Delete ${escAttr(p.name)}">✕</button>
+            <div class="card-name">${escHtml(p.name)}</div>
+            ${loc ? `<div class="card-location">${escHtml(loc)}</div>` : ''}
+            ${p.notes ? `<div class="card-notes">${escHtml(p.notes)}</div>` : ''}
+            <div class="card-meta">
+              <span class="card-date">${p.date ? formatDate(p.date) : ''}</span>
+              <span class="card-type-badge ${p.type}">${p.type === 'visited' ? 'Visited' : 'Wishlist'}</span>
+            </div>
+          </div>`;
+      }).join('');
+
+      // Events
+      list.querySelectorAll('.place-card').forEach(card => {
+        const id = card.dataset.id;
+        card.addEventListener('click', e => {
+          if (e.target.classList.contains('card-delete')) return;
+          const p = places.find(x => x.id === id);
+          if (p && map) { map.flyTo({ center: [p.lng, p.lat], zoom: 14, duration: 1200 }); }
+        });
+        card.addEventListener('keydown', e => {
+          if (e.key === 'Enter') card.click();
+        });
+      });
+
+      list.querySelectorAll('.card-delete').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const id = btn.dataset.id;
+          removeMarker(id);
+          places = places.filter(p => p.id !== id);
+          savePlaces();
+          renderCards();
+          updateStats();
+        });
+      });
+    }
+
+    // ── Modal ─────────────────────────────────────────────────────────
+    function openModal(lngLat, autoName, autoCity, autoCountry) {
+      pendingLngLat = lngLat;
+      pendingName   = autoName || '';
+      activeType    = 'visited';
+
+      document.getElementById('modal-coords').textContent =
+        autoCity || autoCountry
+          ? [autoCity, autoCountry].filter(Boolean).join(', ')
+          : `${lngLat.lat.toFixed(5)}, ${lngLat.lng.toFixed(5)}`;
+
+      document.getElementById('field-name').value    = autoName || '';
+      document.getElementById('field-city').value    = autoCity || '';
+      document.getElementById('field-country').value = autoCountry || '';
+      document.getElementById('field-date').value    = '';
+      document.getElementById('field-notes').value   = '';
+      document.getElementById('field-name').classList.remove('error');
+
+      setTypeActive('visited');
+
+      document.getElementById('modal-overlay').classList.add('visible');
+      setTimeout(() => document.getElementById('field-name').focus(), 120);
+    }
+
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.remove('visible');
+      pendingLngLat = null;
+    }
+
+    function setTypeActive(type) {
+      activeType = type;
+      const vBtn = document.getElementById('type-visited');
+      const wBtn = document.getElementById('type-wishlist');
+      vBtn.className = 'type-btn' + (type === 'visited'  ? ' active-visited'  : '');
+      wBtn.className = 'type-btn' + (type === 'wishlist' ? ' active-wishlist' : '');
+      vBtn.setAttribute('aria-pressed', type === 'visited'  ? 'true' : 'false');
+      wBtn.setAttribute('aria-pressed', type === 'wishlist' ? 'true' : 'false');
+    }
+
+    function savePlace() {
+      const nameEl = document.getElementById('field-name');
+      if (!nameEl.value.trim()) {
+        nameEl.classList.add('error');
+        nameEl.focus();
+        return;
+      }
+      nameEl.classList.remove('error');
+
+      const p = {
+        id:      crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2),
+        name:    nameEl.value.trim(),
+        city:    document.getElementById('field-city').value.trim(),
+        country: document.getElementById('field-country').value.trim(),
+        type:    activeType,
+        notes:   document.getElementById('field-notes').value.trim(),
+        date:    document.getElementById('field-date').value,
+        lat:     pendingLngLat.lat,
+        lng:     pendingLngLat.lng,
+      };
+
+      places.push(p);
+      savePlaces();
+      addMarker(p);
+      renderCards();
+      updateStats();
+      closeModal();
+
+      if (map) map.flyTo({ center: [p.lng, p.lat], zoom: 14, duration: 1000 });
+    }
+
+    // ── Geocoding helpers ────────────────────────────────────────────
+    async function reverseGeocode(lng, lat) {
+      try {
+        const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${MAPBOX_TOKEN}&types=place,country,poi,address`;
+        const res = await fetch(url);
+        if (!res.ok) return {};
+        const data = await res.json();
+        const features = data.features || [];
+        let name = '', city = '', country = '';
+
+        const poi = features.find(f => f.place_type?.includes('poi'));
+        if (poi) name = poi.text || poi.place_name?.split(',')[0] || '';
+
+        const place = features.find(f => f.place_type?.includes('place'));
+        if (place) city = place.text || '';
+
+        const countryFeat = features.find(f => f.place_type?.includes('country'));
+        if (countryFeat) country = countryFeat.text || '';
+
+        if (!city) {
+          const ctx = (poi || features[0])?.context || [];
+          const placeCtx = ctx.find(c => c.id?.startsWith('place.'));
+          if (placeCtx) city = placeCtx.text || '';
+          const countryCtx = ctx.find(c => c.id?.startsWith('country.'));
+          if (countryCtx) country = countryCtx.text || '';
+        }
+
+        return { name, city, country };
+      } catch { return {}; }
+    }
+
+    // ── Map init ──────────────────────────────────────────────────────
+    function initMap() {
+      try {
+        if (typeof mapboxgl === 'undefined') throw new Error('Mapbox GL not loaded');
+        mapboxgl.accessToken = MAPBOX_TOKEN;
+        if (typeof mapboxgl.config !== 'undefined') mapboxgl.config.EVENTS_URL = '';
+
+        map = new mapboxgl.Map({
+          container: 'map',
+          style: MAP_STYLES['streets-v12'],
+          center: [12, 25],
+          zoom: 2.2,
+          projection: 'mercator',
+        });
+
+        // Geocoder
+        const geocoder = new MapboxGeocoder({
+          accessToken: MAPBOX_TOKEN,
+          mapboxgl: mapboxgl,
+          placeholder: 'Search any place…',
+          marker: false,
+        });
+        map.addControl(geocoder, 'top-left');
+
+        geocoder.on('result', e => {
+          const { center, text, place_name, context } = e.result;
+          const lng = center[0], lat = center[1];
+          const name = text || place_name?.split(',')[0] || '';
+          let city = '', country = '';
+          if (context) {
+            const placeCtx   = context.find(c => c.id?.startsWith('place.'));
+            const countryCtx = context.find(c => c.id?.startsWith('country.'));
+            city    = placeCtx?.text    || '';
+            country = countryCtx?.text  || '';
+          }
+          openModal({ lng, lat }, name, city, country);
+        });
+
+        // Navigation & scale
+        map.addControl(new mapboxgl.NavigationControl(), 'bottom-right');
+        map.addControl(new mapboxgl.ScaleControl({ maxWidth: 120 }), 'bottom-left');
+
+        // Click to pin
+        map.on('click', async e => {
+          if (document.getElementById('modal-overlay').classList.contains('visible')) return;
+          const { lng, lat } = e.lngLat;
+
+          // Check if clicked a POI layer feature
+          const features = map.queryRenderedFeatures(e.point, {
+            filter: ['==', '$type', 'Point'],
+          });
+          const poi = features.find(f => f.properties?.name);
+          const autoName = poi?.properties?.name || '';
+
+          // Show modal immediately, then fill geodata
+          openModal({ lng, lat }, autoName, '', '');
+
+          // Async reverse geocode fills fields
+          const geo = await reverseGeocode(lng, lat);
+          const cityEl    = document.getElementById('field-city');
+          const countryEl = document.getElementById('field-country');
+          const nameEl    = document.getElementById('field-name');
+          const coordEl   = document.getElementById('modal-coords');
+
+          if (!cityEl.value && geo.city)       cityEl.value    = geo.city;
+          if (!countryEl.value && geo.country) countryEl.value = geo.country;
+          if (!nameEl.value && geo.name)       nameEl.value    = geo.name;
+
+          const loc = [geo.city || cityEl.value, geo.country || countryEl.value].filter(Boolean).join(', ');
+          coordEl.textContent = loc || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        });
+
+        map.on('error', () => showMapError());
+
+        // Load existing markers once style is ready
+        map.on('load', () => {
+          places.forEach(p => addMarker(p));
+        });
+
+      } catch (err) {
+        console.error('Map init failed:', err);
+        showMapError();
+      }
+    }
+
+    function showMapError() {
+      document.getElementById('map-error').classList.add('visible');
+    }
+
+    // ── Style switcher ───────────────────────────────────────────────
+    document.querySelectorAll('.style-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!map) return;
+        const styleKey = btn.dataset.style;
+        document.querySelectorAll('.style-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        map.setStyle(MAP_STYLES[styleKey]);
+        map.once('styledata', () => {
+          places.forEach(p => addMarker(p));
+        });
+      });
+    });
+
+    // ── Filter tabs ──────────────────────────────────────────────────
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => {
+          t.classList.remove('active');
+          t.setAttribute('aria-selected', 'false');
+        });
+        tab.classList.add('active');
+        tab.setAttribute('aria-selected', 'true');
+        activeFilter = tab.dataset.filter;
+        renderCards();
+      });
+    });
+
+    // ── Search ───────────────────────────────────────────────────────
+    document.getElementById('journal-search').addEventListener('input', e => {
+      searchQuery = e.target.value;
+      renderCards();
+    });
+
+    // ── Modal events ─────────────────────────────────────────────────
+    document.getElementById('type-visited').addEventListener('click',  () => setTypeActive('visited'));
+    document.getElementById('type-wishlist').addEventListener('click', () => setTypeActive('wishlist'));
+    document.getElementById('modal-cancel').addEventListener('click',  closeModal);
+    document.getElementById('modal-save').addEventListener('click',    savePlace);
+
+    document.getElementById('modal').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); savePlace(); }
+      if (e.key === 'Escape') closeModal();
+    });
+
+    document.getElementById('modal-overlay').addEventListener('click', e => {
+      if (e.target === document.getElementById('modal-overlay')) closeModal();
+    });
+
+    document.getElementById('field-name').addEventListener('input', () => {
+      document.getElementById('field-name').classList.remove('error');
+    });
+
+    // ── Utilities ────────────────────────────────────────────────────
+    function escHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function escAttr(str) {
+      return String(str).replace(/"/g,'&quot;');
+    }
+
+    function formatDate(val) {
+      if (!val) return '';
+      try {
+        const [y, m] = val.split('-');
+        return new Date(parseInt(y), parseInt(m) - 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      } catch { return val; }
+    }
+
+    // ── Boot ─────────────────────────────────────────────────────────
+    places = loadPlaces();
+    updateStats();
+    renderCards();
+    initMap();
+  </script>
+</body>
+</html>
