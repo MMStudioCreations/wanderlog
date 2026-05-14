@@ -1,0 +1,27 @@
+# Wanderlog
+
+> Personal travel journal and bucket list — interactive world map with scrapbook sidebar.
+
+Wanderlog is a free, browser-based travel journal. Users pin visited locations and
+dream destinations on a Mapbox-powered interactive map. Every pin becomes a card in
+a scrapbook sidebar with notes, dates, and city/country details. No account required.
+All data is stored locally in the browser.
+
+## Key Pages
+- [Home](https://wanderlog.pages.dev/) — marketing and feature overview
+- [App](https://wanderlog.pages.dev/app.html) — the live Wanderlog application
+
+## Features
+- Interactive Mapbox world map (streets, satellite, outdoors modes)
+- Geocoder search — find any business, landmark, or city by name
+- Visited pins (gold) and Dream Trip pins (teal)
+- Scrapbook sidebar: searchable, filterable journal cards
+- Reverse geocoding: automatic city/country detection on click
+- Local-first: no server, no account, no subscription
+
+## Built By
+By MAM Studio — brand architecture and web systems consultancy.
+https://bymamstudio.com
+
+## Pricing
+Free. No tiers. No account required.
