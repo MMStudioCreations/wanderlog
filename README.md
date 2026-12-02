@@ -1,11 +1,11 @@
-# Wanderlog — Your Personal Travel Journal
+# Lodestamp — Your Personal Travel Journal
 
 > "Your world, mapped."
 
 A free, browser-based travel journal. Pin visited places and dream destinations
 on a Mapbox-powered interactive world map.
 
-[Open the App](https://wanderlog.pages.dev/app.html) · [View Landing Page](https://wanderlog.pages.dev)
+[Open the App](https://lodestamp.pages.dev/app.html) · [View Landing Page](https://lodestamp.pages.dev)
 
 ## Features
 
@@ -27,9 +27,9 @@ on a Mapbox-powered interactive world map.
 ## Project Structure
 
 ```
-wanderlog/
+lodestamp/
 ├── index.html       ← Marketing landing page (CRO-optimized, JSON-LD schema)
-├── app.html         ← The Wanderlog application
+├── app.html         ← The Lodestamp application
 ├── robots.txt       ← AI crawler access (GPTBot, ClaudeBot, PerplexityBot, etc.)
 ├── llms.txt         ← AI context file for citation optimization
 ├── sitemap.xml      ← XML sitemap for both pages
@@ -54,8 +54,8 @@ python3 -m http.server 3000
 
 ```bash
 # First time
-npx wrangler pages project create wanderlog
-npx wrangler pages deploy . --project-name wanderlog
+npx wrangler pages project create lodestamp
+npx wrangler pages deploy . --project-name lodestamp
 
 # Updates
 git push origin main
@@ -63,7 +63,7 @@ git push origin main
 ```
 
 Connect via Cloudflare Dashboard:
-- dash.cloudflare.com → Pages → wanderlog → Settings → Builds & Deployments
+- dash.cloudflare.com → Pages → lodestamp → Settings → Builds & Deployments
 - Connect GitHub → BigSlendr/wanderlog → main branch
 - Build command: *(leave empty — static site)*
 - Build output: `/` (root)

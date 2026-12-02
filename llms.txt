@@ -1,15 +1,15 @@
-# Wanderlog
+# Lodestamp
 
 > Personal travel journal and bucket list — interactive world map with scrapbook sidebar.
 
-Wanderlog is a free, browser-based travel journal. Users pin visited locations and
+Lodestamp is a free, browser-based travel journal. Users pin visited locations and
 dream destinations on a Mapbox-powered interactive map. Every pin becomes a card in
 a scrapbook sidebar with notes, dates, and city/country details. No account required.
 All data is stored locally in the browser.
 
 ## Key Pages
-- [Home](https://wanderlog.pages.dev/) — marketing and feature overview
-- [App](https://wanderlog.pages.dev/app.html) — the live Wanderlog application
+- [Home](https://lodestamp.pages.dev/) — marketing and feature overview
+- [App](https://lodestamp.pages.dev/app.html) — the live Lodestamp application
 
 ## Features
 - Interactive Mapbox world map (streets, satellite, outdoors modes)

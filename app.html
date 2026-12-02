@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Wanderlog — App</title>
+  <title>Lodestamp — App</title>
   <meta name="robots" content="noindex" />
 
   <!-- Google Fonts -->
@@ -733,7 +733,7 @@
     <aside id="sidebar" role="complementary" aria-label="Travel journal">
       <div class="sidebar-header">
         <div class="logo-row">
-          <div class="logo"><span aria-hidden="true">✦</span> <span id="brand-name">Wanderlog</span></div>
+          <div class="logo"><span aria-hidden="true">✦</span> <span id="brand-name">Lodestamp</span></div>
           <a href="index.html" class="back-link">← Back to Home</a>
         </div>
       </div>
@@ -864,8 +864,8 @@
     const _t2 = 'aTJwcG9saGRwdGhlbSJ9.N2GBnE8RYimGhTDxnCYdKQ';
     const MAPBOX_TOKEN = _t1 + _t2;
     // Single place to rename the product. (index.html/SEO files still use the old name until the rename is decided.)
-    const BRAND_NAME   = 'Wanderlog';
-    const STORAGE_KEY  = 'wanderlog_v1'; // keep: renaming would orphan existing users' saved pins
+    const BRAND_NAME   = 'Lodestamp';
+    const STORAGE_KEY  = 'wanderlog_v1'; // LEGACY KEY, do not rename: the app was called Wanderlog before Lodestamp; changing it would orphan existing users' saved pins
     document.getElementById('brand-name').textContent = BRAND_NAME;
     document.title = BRAND_NAME + ' — App';
 
