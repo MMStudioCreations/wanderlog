@@ -14,6 +14,8 @@
   <!-- Mapbox GL JS -->
   <link href="https://cdn.jsdelivr.net/npm/mapbox-gl@2.15.0/dist/mapbox-gl.css" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/mapbox-gl@2.15.0/dist/mapbox-gl.js"></script>
+  <!-- exifr full build (reads EXIF incl. HEIC) runs entirely in the browser -->
+  <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
 
   <!-- Mapbox Geocoder -->
   <link href="https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-geocoder@5.0.1/dist/mapbox-gl-geocoder.css" rel="stylesheet" />
@@ -700,6 +702,29 @@
       }
       #map-container { flex: 1; }
     }
+
+    /* ── Add from photos ── */
+    .btn-photos { display:block; width:calc(100% - 32px); margin:0 16px 10px; padding:10px 12px; background:rgba(200,148,42,0.12); color:var(--gold); border:1px solid rgba(200,148,42,0.45); border-radius:8px; font-weight:600; font-size:13px; font-family:inherit; cursor:pointer; }
+    .btn-photos:hover { background:rgba(200,148,42,0.22); }
+    #photo-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.6); display:none; align-items:center; justify-content:center; z-index:2000; padding:16px; }
+    #photo-overlay.visible { display:flex; }
+    #photo-modal { background:#1b1f27; color:#eee; border:1px solid rgba(200,148,42,0.4); border-radius:12px; width:min(560px,100%); max-height:90vh; overflow:auto; padding:20px; font-size:14px; }
+    #photo-modal h2 { margin:0 0 6px; font-size:18px; color:var(--gold); }
+    .photo-privacy { color:#4ab3a0; font-size:12.5px; margin:0 0 12px; }
+    #photo-drop { border:2px dashed rgba(200,148,42,0.5); border-radius:10px; padding:26px 12px; text-align:center; cursor:pointer; }
+    #photo-drop.drag { background:rgba(200,148,42,0.12); }
+    .photo-tip { font-size:12px; opacity:.75; margin:10px 0; line-height:1.4; }
+    #photo-status { margin:10px 0; font-size:13px; }
+    #photo-progress { height:6px; background:rgba(255,255,255,0.1); border-radius:3px; overflow:hidden; display:none; }
+    #photo-progress div { height:100%; width:0; background:var(--gold); transition:width .15s; }
+    .nogps-item { display:flex; align-items:center; gap:10px; padding:6px 0; border-top:1px solid rgba(255,255,255,0.08); }
+    .nogps-item img { width:44px; height:44px; object-fit:cover; border-radius:6px; background:#333; }
+    .nogps-item span { flex:1; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .nogps-item button, .photo-close { background:transparent; color:var(--gold); border:1px solid rgba(200,148,42,0.5); border-radius:6px; padding:5px 9px; cursor:pointer; font-family:inherit; }
+    .card-thumbs, .popup-thumbs { display:flex; gap:4px; margin-top:6px; }
+    .card-thumbs img, .popup-thumbs img { width:44px; height:44px; object-fit:cover; border-radius:5px; }
+    #place-banner { position:fixed; top:12px; left:50%; transform:translateX(-50%); background:var(--gold); color:#111; padding:8px 14px; border-radius:20px; z-index:2100; display:none; font-size:13px; font-weight:600; }
+    #place-banner button { margin-left:10px; border:0; background:rgba(0,0,0,.2); border-radius:10px; padding:2px 8px; cursor:pointer; }
   </style>
 </head>
 <body>
@@ -708,7 +733,7 @@
     <aside id="sidebar" role="complementary" aria-label="Travel journal">
       <div class="sidebar-header">
         <div class="logo-row">
-          <div class="logo"><span aria-hidden="true">✦</span> Wanderlog</div>
+          <div class="logo"><span aria-hidden="true">✦</span> <span id="brand-name">Wanderlog</span></div>
           <a href="index.html" class="back-link">← Back to Home</a>
         </div>
       </div>
@@ -737,6 +762,8 @@
       <div class="search-wrap">
         <input id="journal-search" type="search" placeholder="Search your journal…" aria-label="Search journal entries" autocomplete="off" />
       </div>
+
+      <button class="btn-photos" id="btn-photos">📷 Add from photos</button>
 
       <div id="cards-list" role="list" aria-label="Journal entries">
         <div class="empty-state">
@@ -767,6 +794,23 @@
         <button class="style-btn"        data-style="outdoors-v12">Outdoors</button>
       </div>
     </main>
+  </div>
+
+
+  <div id="place-banner">Click the map to place this photo <button id="place-cancel">Cancel</button></div>
+  <!-- ── Photo import modal ── -->
+  <div id="photo-overlay" role="dialog" aria-modal="true" aria-label="Add pins from photos">
+    <div id="photo-modal">
+      <h2>Add pins from your photos</h2>
+      <p class="photo-privacy">🔒 Your photos never leave this device. Location and date are read right here in your browser; nothing is uploaded.</p>
+      <div id="photo-drop" tabindex="0">Drop photos here, or click to choose<br><small>JPEG and iPhone HEIC. Pick as many as you like.</small></div>
+      <input id="photo-input" type="file" accept="image/*,.heic,.heif" multiple hidden />
+      <p class="photo-tip">iPhone tip: some share sheets strip location. Choose "Include location" (Options) when sharing, use AirDrop, or pick photos straight from the Photos/Files picker.</p>
+      <div id="photo-progress"><div></div></div>
+      <div id="photo-status" aria-live="polite"></div>
+      <div id="photo-nogps"></div>
+      <div style="text-align:right;margin-top:12px"><button class="photo-close" id="photo-close">Close</button></div>
+    </div>
   </div>
 
   <!-- ── Pin Modal ── -->
@@ -819,7 +863,11 @@
     const _t1 = 'pk.eyJ1IjoiYnltYW1zdHVkaW8iLCJhIjoiY21wNW5vbGM3MWUy';
     const _t2 = 'aTJwcG9saGRwdGhlbSJ9.N2GBnE8RYimGhTDxnCYdKQ';
     const MAPBOX_TOKEN = _t1 + _t2;
-    const STORAGE_KEY  = 'wanderlog_v1';
+    // Single place to rename the product. (index.html/SEO files still use the old name until the rename is decided.)
+    const BRAND_NAME   = 'Wanderlog';
+    const STORAGE_KEY  = 'wanderlog_v1'; // keep: renaming would orphan existing users' saved pins
+    document.getElementById('brand-name').textContent = BRAND_NAME;
+    document.title = BRAND_NAME + ' — App';
 
     const MAP_STYLES = {
       'streets-v12':           'mapbox://styles/mapbox/streets-v12',
@@ -846,7 +894,7 @@
     }
 
     function savePlaces() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(places)); } catch {}
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(places)); } catch { alert('Browser storage is full; your latest changes could not be saved. Delete some pins.'); }
     }
 
     // ── SVG Markers ──────────────────────────────────────────────────
@@ -872,7 +920,8 @@
         <div class="popup-name">${escHtml(p.name)}</div>
         ${loc ? `<div class="popup-location">${escHtml(loc)}</div>` : ''}
         ${p.notes ? `<div class="popup-notes">${escHtml(p.notes)}</div>` : ''}
-        ${p.date  ? `<div class="popup-date">${formatDate(p.date)}</div>` : ''}`;
+        ${p.date  ? `<div class="popup-date">${formatDate(p.date)}</div>` : ''}
+        ${p.fromPhotos ? `<div class="popup-thumbs" data-thumbs-for="${p.id}"></div>` : ''}`;
     }
 
     function addMarker(p) {
@@ -880,6 +929,7 @@
       const el  = createMarkerEl(p.type);
       const popup = new mapboxgl.Popup({ offset: 28, closeButton: true, maxWidth: '280px' })
         .setHTML(buildPopupHtml(p));
+      popup.on('open', () => { const n = popup.getElement(); if (n) fillThumbs(n); });
 
       const marker = new mapboxgl.Marker({ element: el, anchor: 'bottom' })
         .setLngLat([p.lng, p.lat])
@@ -932,6 +982,7 @@
             <div class="card-name">${escHtml(p.name)}</div>
             ${loc ? `<div class="card-location">${escHtml(loc)}</div>` : ''}
             ${p.notes ? `<div class="card-notes">${escHtml(p.notes)}</div>` : ''}
+            ${p.fromPhotos ? `<div class="card-thumbs" data-thumbs-for="${p.id}"></div>` : ''}
             <div class="card-meta">
               <span class="card-date">${p.date ? formatDate(p.date) : ''}</span>
               <span class="card-type-badge ${p.type}">${p.type === 'visited' ? 'Visited' : 'Wishlist'}</span>
@@ -939,6 +990,7 @@
           </div>`;
       }).join('');
 
+      fillThumbs(list);
       // Events
       list.querySelectorAll('.place-card').forEach(card => {
         const id = card.dataset.id;
@@ -956,7 +1008,7 @@
         btn.addEventListener('click', e => {
           e.stopPropagation();
           const id = btn.dataset.id;
-          removeMarker(id);
+          removeMarker(id); delThumbs(id);
           places = places.filter(p => p.id !== id);
           savePlaces();
           renderCards();
@@ -1071,7 +1123,7 @@
       try {
         if (typeof mapboxgl === 'undefined') throw new Error('Mapbox GL not loaded');
         mapboxgl.accessToken = MAPBOX_TOKEN;
-        if (typeof mapboxgl.config !== 'undefined') mapboxgl.config.EVENTS_URL = '';
+        try { if (typeof mapboxgl.config !== 'undefined') mapboxgl.config.EVENTS_URL = ''; } catch (e) { /* getter-only in mapbox-gl 2.15; telemetry opt-out is best effort */ }
 
         map = new mapboxgl.Map({
           container: 'map',
@@ -1112,6 +1164,7 @@
         map.on('click', async e => {
           if (document.getElementById('modal-overlay').classList.contains('visible')) return;
           const { lng, lat } = e.lngLat;
+          if (placingIdx !== null) { placeOnClick(lng, lat); return; }
 
           // Check if clicked a POI layer feature
           const features = map.queryRenderedFeatures(e.point, {
@@ -1225,6 +1278,169 @@
         return new Date(parseInt(y), parseInt(m) - 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
       } catch { return val; }
     }
+
+
+    // ── Photo thumbnails (IndexedDB, keeps localStorage small) ───────
+    const THUMB_PX = 256, MAX_THUMBS_PER_PIN = 4, CLUSTER_M = 500;
+    let idbP = null;
+    function idb() {
+      if (!idbP) idbP = new Promise((res, rej) => {
+        const r = indexedDB.open(STORAGE_KEY + '_thumbs', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('thumbs');
+        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+      });
+      return idbP;
+    }
+    async function putThumbs(id, arr) {
+      try { const db = await idb(); await new Promise((res, rej) => { const t = db.transaction('thumbs','readwrite'); t.objectStore('thumbs').put(arr, id); t.oncomplete = res; t.onerror = () => rej(t.error); }); return true; }
+      catch (e) { console.warn('thumb store failed', e); return false; }
+    }
+    async function getThumbs(id) {
+      try { const db = await idb(); return await new Promise(res => { const q = db.transaction('thumbs').objectStore('thumbs').get(id); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); }); }
+      catch { return []; }
+    }
+    async function delThumbs(id) { try { const db = await idb(); db.transaction('thumbs','readwrite').objectStore('thumbs').delete(id); } catch {} }
+    async function fillThumbs(root) {
+      for (const el of root.querySelectorAll('[data-thumbs-for]')) {
+        const th = await getThumbs(el.dataset.thumbsFor);
+        el.innerHTML = th.map(u => `<img alt="" src="${u}">`).join('');
+      }
+    }
+    async function makeThumb(file) {
+      try {
+        const bmp = await createImageBitmap(file);
+        return drawThumb(bmp, bmp.width, bmp.height);
+      } catch {}
+      try { // HEIC in browsers that can't decode it: use embedded EXIF thumbnail if any
+        const u8 = await exifr.thumbnail(file);
+        if (u8) { const bmp = await createImageBitmap(new Blob([u8], { type: 'image/jpeg' })); return drawThumb(bmp, bmp.width, bmp.height); }
+      } catch {}
+      return null;
+    }
+    function drawThumb(src, w, h) {
+      const k = Math.min(THUMB_PX / Math.max(w, h, 1), 1), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+      c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.7);
+    }
+    async function storageNearFull() {
+      try { const e = await navigator.storage.estimate(); return e.quota && e.usage / e.quota > 0.85; } catch { return false; }
+    }
+
+    // ── Photo import ─────────────────────────────────────────────────
+    const photoKeysSeen = new Set();
+    let noGps = [];
+    function sig(f) { return f.name + '|' + f.size + '|' + f.lastModified; }
+    function hav(a, b) {
+      const R = 6371000, r = x => x * Math.PI / 180;
+      const dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng);
+      const h = Math.sin(dLa/2)**2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo/2)**2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    }
+    function dayKey(d) { return d ? d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0') : 'undated'; }
+    function clusterPhotos(items) {
+      const sorted = items.slice().sort((a, b) => (a.date?.getTime() || 0) - (b.date?.getTime() || 0));
+      const clusters = [];
+      for (const it of sorted) {
+        const dk = dayKey(it.date);
+        const c = clusters.find(c => c.day === dk && hav(c, it) <= CLUSTER_M);
+        if (c) { c.items.push(it); c.lat = c.items.reduce((s, x) => s + x.lat, 0) / c.items.length; c.lng = c.items.reduce((s, x) => s + x.lng, 0) / c.items.length; }
+        else clusters.push({ day: dk, lat: it.lat, lng: it.lng, items: [it] });
+      }
+      return clusters;
+    }
+    function setPhotoStatus(t) { document.getElementById('photo-status').textContent = t; }
+    function setProgress(f) { const p = document.getElementById('photo-progress'); p.style.display = f == null ? 'none' : 'block'; if (f != null) p.firstElementChild.style.width = Math.round(f * 100) + '%'; }
+
+    async function importPhotos(fileList) {
+      const files = [...fileList].filter(f => /^image\//.test(f.type) || /\.(jpe?g|heic|heif|png|tiff?)$/i.test(f.name)).filter(f => !photoKeysSeen.has(sig(f)));
+      if (!files.length) { setPhotoStatus('No new photos to read.'); return; }
+      if (await storageNearFull()) { setPhotoStatus('Browser storage is nearly full. Free some space before importing more.'); return; }
+      const withGps = []; let done = 0;
+      for (const f of files) {
+        setPhotoStatus(`Reading photo ${++done} of ${files.length}…`); setProgress(done / files.length * 0.5);
+        try {
+          const meta = await exifr.parse(f, { gps: true, tiff: true, exif: true, pick: ['DateTimeOriginal', 'CreateDate', 'GPSLatitude', 'GPSLongitude', 'GPSLatitudeRef', 'GPSLongitudeRef'] }).catch(() => null);
+          const gps = meta && Number.isFinite(meta.latitude) && Number.isFinite(meta.longitude) ? { lat: meta.latitude, lng: meta.longitude } : null;
+          let date = meta?.DateTimeOriginal || meta?.CreateDate || null;
+          if (!(date instanceof Date) || isNaN(date)) date = f.lastModified ? new Date(f.lastModified) : null;
+          const thumb = await makeThumb(f);
+          photoKeysSeen.add(sig(f));
+          if (gps && !(gps.lat === 0 && gps.lng === 0)) withGps.push({ ...gps, date, thumb, name: f.name });
+          else noGps.push({ name: f.name, date, thumb });
+        } catch (e) { noGps.push({ name: f.name, date: null, thumb: null }); }
+      }
+      const clusters = clusterPhotos(withGps);
+      let made = 0;
+      for (const c of clusters) {
+        setPhotoStatus(`Looking up place ${++made} of ${clusters.length}…`); setProgress(0.5 + made / clusters.length * 0.5);
+        await createPhotoPin(c.lat, c.lng, c.items[0].date, c.items.map(i => i.thumb).filter(Boolean), c.items.length);
+      }
+      renderCards(); updateStats(); renderNoGps();
+      if (clusters.length && map) {
+        const b = new mapboxgl.LngLatBounds(); clusters.forEach(c => b.extend([c.lng, c.lat]));
+        map.fitBounds(b, { padding: 80, maxZoom: 12, duration: 1200 });
+      }
+      setProgress(null);
+      setPhotoStatus(`${withGps.length} photo${withGps.length === 1 ? '' : 's'} with location became ${clusters.length} pin${clusters.length === 1 ? '' : 's'}.` + (noGps.length ? ` ${noGps.length} had no GPS; place them below.` : ''));
+    }
+
+    async function createPhotoPin(lat, lng, date, thumbs, count) {
+      const geo = await reverseGeocode(lng, lat);
+      const mm = date ? date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0') : '';
+      const dayStr = date ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+      const where = geo.name || geo.city || `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
+      const p = {
+        id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2),
+        name: where, city: geo.city || '', country: geo.country || '', type: 'visited',
+        notes: `${count} photo${count === 1 ? '' : 's'}${dayStr ? ' on ' + dayStr : ''}`,
+        date: mm, lat, lng, fromPhotos: true, photoCount: count,
+      };
+      places.push(p);
+      if (thumbs.length) await putThumbs(p.id, thumbs.slice(0, MAX_THUMBS_PER_PIN));
+      savePlaces(); addMarker(p);
+      return p;
+    }
+
+    let placingIdx = null;
+    function renderNoGps() {
+      const box = document.getElementById('photo-nogps');
+      if (!noGps.length) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div style="margin-top:8px;font-weight:600">No location found</div>' + noGps.map((n, i) =>
+        `<div class="nogps-item">${n.thumb ? `<img alt="" src="${n.thumb}">` : '<img alt="">'}<span>${escHtml(n.name)}</span><button data-i="${i}">Place on map</button></div>`).join('');
+      box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => startPlacing(+b.dataset.i)));
+    }
+    function startPlacing(i) {
+      placingIdx = i;
+      document.getElementById('photo-overlay').classList.remove('visible');
+      document.getElementById('place-banner').style.display = 'block';
+    }
+    function stopPlacing() { placingIdx = null; document.getElementById('place-banner').style.display = 'none'; }
+    async function placeOnClick(lng, lat) {
+      const n = noGps[placingIdx]; stopPlacing();
+      if (!n) return;
+      noGps.splice(noGps.indexOf(n), 1);
+      await createPhotoPin(lat, lng, n.date, n.thumb ? [n.thumb] : [], 1);
+      renderCards(); updateStats(); renderNoGps();
+      document.getElementById('photo-overlay').classList.add('visible');
+      setPhotoStatus(noGps.length ? `Placed. ${noGps.length} left.` : 'All photos placed.');
+    }
+    document.getElementById('place-cancel').addEventListener('click', () => { stopPlacing(); document.getElementById('photo-overlay').classList.add('visible'); });
+
+    (function wirePhotoUi() {
+      const ov = document.getElementById('photo-overlay'), drop = document.getElementById('photo-drop'), inp = document.getElementById('photo-input');
+      document.getElementById('btn-photos').addEventListener('click', () => ov.classList.add('visible'));
+      document.getElementById('photo-close').addEventListener('click', () => ov.classList.remove('visible'));
+      ov.addEventListener('click', e => { if (e.target === ov) ov.classList.remove('visible'); });
+      drop.addEventListener('click', () => inp.click());
+      drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') inp.click(); });
+      inp.addEventListener('change', () => { importPhotos(inp.files); inp.value = ''; });
+      ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('drag'); }));
+      ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+      drop.addEventListener('drop', e => importPhotos(e.dataTransfer.files));
+      window.addEventListener('dragover', e => e.preventDefault());
+      window.addEventListener('drop', e => { if (!drop.contains(e.target) && e.dataTransfer?.files?.length) { e.preventDefault(); ov.classList.add('visible'); importPhotos(e.dataTransfer.files); } });
+    })();
 
     // ── Boot ─────────────────────────────────────────────────────────
     places = loadPlaces();
